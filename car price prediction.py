@@ -1,59 +1,237 @@
+import streamlit as st
 import pandas as pd
-import numpy as np
 import datetime
 import xgboost as xgb
-import streamlit as st
 
-def main():
- html_temp = """<h1>Car Price Prediction</h1>"""
+# ------------------ PAGE CONFIG ------------------
+st.set_page_config(
+    page_title="Car Price Predictor",
+    page_icon="🚗",
+    layout="wide"
+)
 
- model = xgb.XGBRegressor()
- model.load_model('xgb_model.json')
+# ------------------ LOAD MODEL ------------------
+model = xgb.XGBRegressor()
+model.load_model("xgb_model.json")
 
- st.markdown(html_temp, unsafe_allow_html=True)
- st.markdown("This is a simple web application that predicts the price of a car based on its features. Please enter the details of the car below:")
- 
- p1 = st.number_input("Enter the ex-showroom price of the car (in Lakhs):", 2.5,25.0,step=1.0)
- p2 = st.number_input("Enter the car driven distance (in Kms):", 100, 500000, step=100)
- 
- s1 = st.selectbox("Select the fuel type of the car:", ["Petrol", "Diesel", "CNG" ])
- if s1 == "Petrol":
-     p3 = 0
- elif s1 == "Diesel":
-     p3 = 1
- else:
-     p3 = 2
+# ------------------ CUSTOM CSS ------------------
+st.markdown("""
+<style>
 
- s2 = st.selectbox("Select the seller type of the car:", ["Dealer", "Individual"])
- if s2 == "Dealer":
-     p4 = 0
- else:
-     p4 = 1
+.stApp{
+background: linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+color:white;
+}
 
- s3 = st.selectbox("Select the transmission type of the car:", ["Manual", "Automatic"])
- if s3 == "Manual":
-     p5 = 0
- else:
-     p5 = 1
- 
- p6 = st.slider("How many owners has the car had?", 0, 3)
+.main-title{
+text-align:center;
+font-size:45px;
+font-weight:bold;
+color:white;
+}
 
- date_time = datetime.datetime.now()
- year = st.number_input("Car purchased year:", 1990, date_time.year, step=1)
- p7 = date_time.year - year 
+.sub-title{
+text-align:center;
+font-size:18px;
+color:#dddddd;
+margin-bottom:30px;
+}
 
- data_new = pd.DataFrame({
-     'Present_Price':p1,
-        'Kms_Driven':p2,
-        'Fuel_Type':p3,
-        'Seller_Type':p4,
-        'Transmission':p5,
-        'Owner':p6,
-        'Age':p7 
-     },index=[0])
- 
- if st.button("Predict Price"):
-     pred = model.predict(data_new)
-     st.success(f"The predicted price of the car is: {pred[0]:.2f} Lakhs")
-if __name__ == '__main__':  
-    main()  
+.card{
+background:rgba(255,255,255,0.08);
+padding:20px;
+border-radius:20px;
+box-shadow:0px 8px 20px rgba(0,0,0,0.3);
+backdrop-filter:blur(10px);
+}
+
+.stButton>button{
+width:100%;
+background:linear-gradient(to right,#00c6ff,#0072ff);
+color:white;
+font-size:22px;
+font-weight:bold;
+border-radius:15px;
+height:60px;
+border:none;
+}
+
+.stButton>button:hover{
+background:linear-gradient(to right,#36d1dc,#5b86e5);
+transform:scale(1.03);
+}
+
+div[data-testid="metric-container"]{
+background:white;
+padding:20px;
+border-radius:15px;
+box-shadow:0 5px 15px rgba(0,0,0,.2);
+}
+
+</style>
+""", unsafe_allow_html=True)
+
+# ---------------- HEADER ------------------
+
+st.markdown("<h1 class='main-title'>🚗 AI Car Price Predictor</h1>",
+            unsafe_allow_html=True)
+
+st.markdown("<p class='sub-title'>Predict the resale value of your car instantly using Machine Learning</p>",
+            unsafe_allow_html=True)
+
+progress = st.progress(0)
+
+# ---------------- INPUTS ------------------
+
+left, right = st.columns(2)
+
+with left:
+
+    st.markdown("### 🚘 Car Details")
+
+    present_price = st.number_input(
+        "Ex-showroom Price (Lakhs)",
+        2.5,
+        25.0,
+        step=0.5
+    )
+
+    kms = st.number_input(
+        "Kilometers Driven",
+        100,
+        500000,
+        step=500
+    )
+
+    fuel = st.selectbox(
+        "Fuel Type",
+        ["Petrol","Diesel","CNG"]
+    )
+
+    seller = st.selectbox(
+        "Seller Type",
+        ["Dealer","Individual"]
+    )
+
+with right:
+
+    st.markdown("### ⚙ Additional Details")
+
+    transmission = st.selectbox(
+        "Transmission",
+        ["Manual","Automatic"]
+    )
+
+    owner = st.slider(
+        "Previous Owners",
+        0,
+        3,
+        0
+    )
+
+    current_year = datetime.datetime.now().year
+
+    purchase_year = st.slider(
+        "Purchase Year",
+        1995,
+        current_year,
+        2018
+    )
+
+age = current_year - purchase_year
+
+progress.progress(100)
+
+# ---------------- ENCODING ------------------
+
+fuel_map = {
+    "Petrol":0,
+    "Diesel":1,
+    "CNG":2
+}
+
+seller_map = {
+    "Dealer":0,
+    "Individual":1
+}
+
+transmission_map = {
+    "Manual":0,
+    "Automatic":1
+}
+
+data = pd.DataFrame({
+    "Present_Price":[present_price],
+    "Kms_Driven":[kms],
+    "Fuel_Type":[fuel_map[fuel]],
+    "Seller_Type":[seller_map[seller]],
+    "Transmission":[transmission_map[transmission]],
+    "Owner":[owner],
+    "Age":[age]
+})
+
+st.divider()
+
+# ---------------- PREDICT ------------------
+
+if st.button("🚀 Predict Car Price"):
+
+    prediction = model.predict(data)[0]
+
+    st.balloons()
+
+    st.success("Prediction Completed Successfully!")
+
+    c1, c2, c3 = st.columns(3)
+
+    c1.metric(
+        "💰 Predicted Price",
+        f"₹ {prediction:.2f} Lakh"
+    )
+
+    c2.metric(
+        "🚗 Car Age",
+        f"{age} Years"
+    )
+
+    c3.metric(
+        "🛣 Distance",
+        f"{kms:,} km"
+    )
+
+    st.markdown("## 📊 Price Comparison")
+
+    chart = pd.DataFrame({
+        "Price":[present_price,prediction]
+    },index=["Original","Predicted"])
+
+    st.bar_chart(chart)
+
+    if prediction > present_price*0.8:
+        st.info("🌟 Excellent resale value! Your car retains its value well.")
+    elif prediction > present_price*0.5:
+        st.warning("🙂 Good resale value. The car has moderate depreciation.")
+    else:
+        st.error("⚠ Low resale value due to age, mileage, or ownership history.")
+
+# ---------------- SIDEBAR ------------------
+
+st.sidebar.image("https://img.icons8.com/color/480/car.png", width=150)
+
+st.sidebar.title("🚗 Car Price Predictor")
+
+st.sidebar.write("""
+### Features
+
+✅ XGBoost Model
+
+✅ Instant Prediction
+
+✅ Interactive Dashboard
+
+✅ Beautiful UI
+
+✅ Machine Learning Powered
+""")
+
+st.sidebar.info("Built with ❤️ using Streamlit")
